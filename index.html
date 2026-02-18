@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Daily Planner</title>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap');
+
+* {
+    box-sizing: border-box;
+    font-family: 'Poppins', sans-serif;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    background: linear-gradient(135deg, #5f9cff, #7c4dff, #00d4ff);
+    background-size: 400% 400%;
+    animation: bgmove 12s infinite alternate;
+}
+
+@keyframes bgmove {
+    0% { background-position: left; }
+    100% { background-position: right; }
+}
+
+.container {
+    width: 95%;
+    max-width: 760px;
+    margin: 40px auto;
+    padding: 28px;
+    border-radius: 20px;
+    background: rgba(255,255,255,0.18);
+    backdrop-filter: blur(18px);
+    border: 1px solid rgba(255,255,255,0.3);
+    box-shadow: 0 25px 60px rgba(0,0,0,0.25);
+}
+
+h1 {
+    text-align: center;
+    color: #fff;
+    margin: 0 0 15px;
+}
+
+.progressBox {
+    background: rgba(255,255,255,.25);
+    border-radius: 14px;
+    height: 16px;
+    overflow: hidden;
+    margin-bottom: 20px;
+}
+
+.progress {
+    height: 100%;
+    width: 0;
+    background: linear-gradient(90deg,#00e676,#69f0ae);
+    transition: .4s;
+}
+
+.percent {
+    text-align: center;
+    color: #fff;
+    margin: 6px 0 18px;
+    font-size: 14px;
+}
+
+.add-box {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+}
+
+input {
+    padding: 13px;
+    border-radius: 12px;
+    border: none;
+    outline: none;
+    background: rgba(255,255,255,.9);
+}
+
+#taskInput { flex: 2; }
+#timeInput { flex: 1; }
+
+button {
+    border: none;
+    padding: 13px 18px;
+    border-radius: 12px;
+    background: linear-gradient(135deg,#00c853,#69f0ae);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.task {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 15px;
+    margin: 12px 0;
+    border-radius: 15px;
+    background: rgba(255,255,255,.9);
+    cursor: default;
+    transition: .25s;
+}
+
+.task:hover { transform: scale(1.02); }
+.dragging { opacity: .35; }
+
+.left {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
+input[type=checkbox] {
+    width: 20px;
+    height: 20px;
+    min-width: 20px;
+    min-height: 20px;
+    accent-color: #00c853;
+    cursor: pointer;
+    appearance: auto;
+    -webkit-appearance: checkbox;
+}
+
+.completed {
+    text-decoration: line-through;
+    color: #666;
+    background: linear-gradient(135deg,#c8ffd8,#eafff2);
+}
+
+.time {
+    font-size: 13px;
+    color: #555;
+}
+
+.delete {
+    background: linear-gradient(135deg,#ff5252,#ff1744);
+    color: #fff;
+    padding: 6px 12px;
+    border-radius: 10px;
+    font-size: 13px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.edit {
+    background: linear-gradient(135deg,#2979ff,#00b0ff);
+    color: #fff;
+    padding: 6px 12px;
+    border-radius: 10px;
+    font-size: 13px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.actions {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.reset {
+    margin-top: 25px;
+    width: 100%;
+    background: linear-gradient(135deg,#ff9100,#ff3d00);
+    color: #fff;
+}
+
+.celebrate {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    display: none;
+}
+
+.confetti {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    background: red;
+    animation: fall 2s linear forwards;
+}
+
+@keyframes fall {
+    to {
+        transform: translateY(100vh) rotate(720deg);
+        opacity: 0;
+    }
+}
+
+@media (max-width: 768px) {
+    .container {
+        margin: 20px auto;
+        padding: 20px;
+    }
+}
+
+@media (max-width: 480px) {
+    h1 {
+        font-size: 20px;
+    }
+
+    .add-box {
+        flex-wrap: wrap;
+    }
+
+    #taskInput { flex: 2; }
+    #timeInput { flex: 1; }
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Daily Study Planner</h1>
+
+    <div class="progressBox">
+        <div id="progress" class="progress"></div>
+    </div>
+
+    <div id="percent" class="percent">0% completed</div>
+
+    <div class="add-box">
+        <input id="taskInput" placeholder="Enter task">
+        <input id="timeInput" placeholder="Time (optional)">
+        <button onclick="addTask()">Add</button>
+    </div>
+
+    <div id="list"></div>
+
+    <button class="reset" onclick="resetDay()">Reset Day</button>
+</div>
+
+<div id="celebrate" class="celebrate"></div>
+
+<script>
+let defaultTasks = [
+    {task:'Wake Up',time:'2:00 - 3:00'},
+    {task:'Reading Fill in the Blanks',time:'3:00 - 5:00'},
+    {task:'Reading Reorder Paragraph',time:'5:00 - 5:30'},
+    {task:'Listening Practice',time:'5:30 - 6:30'},
+    {task:'Spelling & Vocabulary',time:'6:30 - 7:00'},
+    {task:'Speaking Practice',time:'11:30 - 12:30'},
+    {task:'Mock Test',time:'12:30 - 3:30'}
+];
+
+if(!localStorage.getItem('plannerTasks'))
+    localStorage.setItem('plannerTasks', JSON.stringify(defaultTasks));
+
+const getTasks = () => JSON.parse(localStorage.getItem('plannerTasks')) || [];
+const saveTasks = t => localStorage.setItem('plannerTasks', JSON.stringify(t));
+
+let dragIndex = null;
+
+function render(){
+    const list = document.getElementById('list');
+    list.innerHTML = '';
+
+    let tasks = getTasks();
+    let done = 0;
+
+    tasks.forEach((t,index)=>{
+        if(t.done) done++;
+
+        let div = document.createElement('div');
+        div.className = 'task';
+        div.draggable = true;
+
+        if(t.done) div.classList.add('completed');
+
+        div.innerHTML = `
+        <div class='left'>
+            <input type='checkbox' ${t.done?'checked':''} onchange='toggle(${index})'>
+            <div class='taskText'>
+                <div>${t.task}</div>
+                ${t.time?`<div class='time'>${t.time}</div>`:''}
+            </div>
+        </div>
+        <div class="actions">
+            <div class='edit' onclick='editTask(${index})'>Edit</div>
+            <div class='delete' onclick='removeTask(${index})'>Delete</div>
+        </div>`;
+
+        div.querySelector('.taskText').addEventListener('click',()=>toggle(index));
+
+        div.addEventListener('dragstart',()=>{dragIndex=index;div.classList.add('dragging')});
+        div.addEventListener('dragend',()=>div.classList.remove('dragging'));
+        div.addEventListener('dragover',e=>e.preventDefault());
+        div.addEventListener('drop',()=>reorder(index));
+
+        list.appendChild(div);
+    });
+
+    updateProgress(done,tasks.length);
+}
+
+function reorder(dropIndex){
+    let t=getTasks();
+    let m=t.splice(dragIndex,1)[0];
+    t.splice(dropIndex,0,m);
+    saveTasks(t);
+    render();
+}
+
+function addTask(){
+    let task=taskInput.value.trim();
+    let time=timeInput.value.trim();
+    if(!task) return;
+
+    let t=getTasks();
+    t.push({task,time,done:false});
+    saveTasks(t);
+
+    taskInput.value='';
+    timeInput.value='';
+    render();
+}
+
+function toggle(i){
+    let t=getTasks();
+    t[i].done=!t[i].done;
+    saveTasks(t);
+    render();
+}
+
+function removeTask(i){
+    let t=getTasks();
+    t.splice(i,1);
+    saveTasks(t);
+    render();
+}
+
+function editTask(i){
+    let t = getTasks();
+    let newTask = prompt("Edit task name:", t[i].task);
+    if(newTask === null) return;
+    newTask = newTask.trim();
+    if(!newTask) return;
+    let newTime = prompt("Edit time:", t[i].time || "");
+    if(newTime === null) return;
+    t[i].task = newTask;
+    t[i].time = newTime.trim();
+    saveTasks(t);
+    render();
+}
+
+function resetDay(){
+    if(confirm('Start new day?')){
+        let t=getTasks();
+        t.forEach(x=>x.done=false);
+        saveTasks(t);
+        render();
+    }
+}
+
+function updateProgress(done,total){
+    let p=total?Math.round(done/total*100):0;
+    document.getElementById('progress').style.width=p+'%';
+    document.getElementById('percent').innerText=p+'% completed';
+    if(p===100) celebrate();
+}
+
+function celebrate(){
+    const c=document.getElementById('celebrate');
+    c.style.display='block';
+
+    for(let i=0;i<120;i++){
+        let d=document.createElement('div');
+        d.className='confetti';
+        d.style.left=Math.random()*100+'vw';
+        d.style.background=`hsl(${Math.random()*360},100%,50%)`;
+        d.style.animationDuration=1+Math.random()*2+'s';
+        c.appendChild(d);
+        setTimeout(()=>d.remove(),2000);
+    }
+
+    setTimeout(()=>c.style.display='none',2000);
+}
+
+render();
+</script>
+</body>
+</html>
